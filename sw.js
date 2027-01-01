@@ -1,4 +1,4 @@
-const C='nat-v21';
+const C='nat-v22';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','manifest.webmanifest'])).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 /* ออนไลน์: ใช้หน้าใหม่เสมอ / ออฟไลน์: ใช้หน้าที่เก็บไว้ */

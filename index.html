@@ -104,6 +104,7 @@ body.locked .app,body.cover .app{display:none}#lock{display:none}body.locked #lo
 .pm{min-height:1.5em;font-size:14px;color:var(--r)}.pad{display:grid;grid-template-columns:repeat(3,76px);gap:12px}.pad button{height:76px;border-radius:50%;border:1px solid var(--b);background:var(--s);color:var(--t);font:inherit;font-size:26px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}.pad button:active{background:var(--b)}
 .lnk{border:0;background:transparent;color:var(--t2);font:inherit;font-size:15px;padding:12px;margin-top:.4rem;cursor:pointer;text-decoration:underline}
 .suf{width:100%;max-width:320px;display:grid;gap:.8rem;text-align:left;margin-top:.8rem}.suf .btn{width:100%}.su .note{max-width:320px}
+.gp{border-top:1px solid var(--b);padding:.55rem 0}.gp:first-of-type{margin-top:.6rem}.gp>summary{font-size:15px;min-height:40px;display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none}.gp>summary::-webkit-details-marker{display:none}.gp>summary::before{content:'›';color:var(--t3);font-size:20px;line-height:1;transition:transform .15s}.gp[open]>summary::before{transform:rotate(90deg)}.gp>summary .hs{flex:1;width:auto;font-size:15px}.gn small{display:block;font-size:12.5px;color:var(--t2)}.gp .li{margin-left:16px}.gp .li.on{margin-left:8px;margin-right:-.4rem}.gp .add{margin-left:10px}
 </style>
 </head>
 <body class="locked">
@@ -138,7 +139,7 @@ const CY=new Date().getFullYear();
 
 function def(){return{v:4,ts:0,
  accts:[['บัญชีเงินเดือน'],['เงินฉุกเฉิน'],['เงินใช้จ่าย']].map(x=>({n:x[0],role:'',val:0,tgt:0,ret:0})),
- inv:[{n:'แอปลงทุน 1',type:'',val:0}],
+ inv:[],
  debt:[],
  recv:[],yr:{},hide:{},alloc:null,
  ledger:[],plan:[],snaps:[],goals:[],cats:clone(DEFCATS),
@@ -250,7 +251,6 @@ function recvStatus(r){const base=+r.base||0,paid=recvPaid(r),t=today();
 function recvAlerts(){return data.recv.map(r=>({r,s:recvStatus(r)})).filter(x=>x.s&&x.s.lvl>0).map(x=>`<div class="warn" style="${x.s.lvl===2?'border-color:var(--r);background:var(--rb)':''}"><b>${esc(x.r.n)}</b> · ${esc(x.s.text)}<div class="note" style="margin-top:2px"><a href="#" onclick="showTab('qtr');return false">ไปดู/แก้ที่ อัปเดตยอด</a></div></div>`).join('')}
 function rv(e,sg){if(!e.rid||e.type!=='loan')return;const r=data.recv.find(x=>x.id===e.rid);if(r)r.val=Math.max(0,(+r.val||0)+sg*(e.cat==='รับคืน'?-1:1)*(+e.amt||0))}
 function yeAlert(){if(!totals().inv)return '';const t=today(),m=t.slice(5),y=m>='12-31'?CY:m<='01-10'?CY-1:0;if(!y||data.yr[y]!==undefined||data.snaps.some(s=>s.d>=y+'-12-31'&&s.d<=(y+1)+'-01-10'))return '';return `<div class="warn">สิ้นปี ${y} แล้ว อัปเดตมูลค่าพอร์ตและกดบันทึก เพื่อใช้คำนวณผลตอบแทน <a href="#" onclick="showTab('qtr');return false">ไปอัปเดต</a></div>`}
-function alAlert(){if(!totals().inv)return '';const n=allocDue();return n&&S.tab!=='qtr'?`<div class="warn">ถึงรอบใส่สัดส่วนพอร์ต ${n} แล้ว <a href="#" onclick="S.ro.al=true;showTab('qtr');return false">ไปใส่</a></div>`:''}
 const totals=()=>({cash:sum(data.accts,x=>x.val),inv:sum(data.inv,x=>x.val),debt:sum(data.debt,x=>x.val),recv:sum(data.recv,x=>x.val)});
 
 /* ---------- retirement ---------- */
@@ -274,7 +274,7 @@ function render(){setName();
  TABS.forEach(t=>$('p-'+t[0]).classList.toggle('on',S.tab===t[0]));
  $('sub').textContent=subText();
  const le=data.cfg.lastExport,days=le?Math.floor((Date.now()-new Date(le).getTime())/864e5):null;
- $('bk').innerHTML=stAlert()+recvAlerts()+yeAlert()+alAlert()+((!syncOn()&&(days===null||days>30))?`<div class="warn">${days===null?'ยังไม่เคย':'ผ่านมา '+days+' วันแล้วตั้งแต่'} Export สำรองข้อมูล (แท็บตั้งค่า)</div>`:'');
+ $('bk').innerHTML=stAlert()+recvAlerts()+yeAlert()+((!syncOn()&&(days===null||days>30))?`<div class="warn">${days===null?'ยังไม่เคย':'ผ่านมา '+days+' วันแล้วตั้งแต่'} Export สำรองข้อมูล (แท็บตั้งค่า)</div>`:'');
  ({home:rHome,plan:rPlan,act:rAct,qtr:rQtr,ret:rRet,set:rSet})[S.tab]()}
 const sel=(opts,cur,on,cls)=>`<select ${cls?`class="${cls}"`:''} onchange="${on}">${opts.map(o=>{const v=Array.isArray(o)?o[0]:o,l=Array.isArray(o)?o[1]:o;return `<option value="${esc(v)}" ${String(v)===String(cur)?'selected':''}>${esc(l)}</option>`}).join('')}</select>`;
 const F=(lab,inner,fl)=>`<div class="fg"${fl?` style="flex:${fl}"`:''}><label>${lab}</label>${inner}</div>`;
@@ -345,11 +345,7 @@ function rHome(){
  if($('c-nw'))chart($('c-nw'),data.snaps.map(x=>x.d.slice(2)),[{c:'#2a78d6',d:data.snaps.map(x=>x.nw)}])}
 /* สัดส่วนพอร์ต: กรอกเป็นบาทต่อกลุ่ม ปีละ 2 ครั้ง (มิ.ย./ธ.ค.) */
 const AG=[['Core Growth','Core Growth','Core Growth'],['Satellite','Satellite','Satellite'],['Alternative','Alternative','Alternative'],[WAIT,'เงินรอซื้อ','Cash']];
-function allocG(){return data.alloc&&data.alloc.g?data.alloc:{d:'',g:Object.fromEntries(AG.map(a=>[a[0],sum(data.inv.filter(x=>x.type===a[0]),x=>x.val)]))}}
-function allocDue(){const t=today(),m=t.slice(5);let s='',n='';if(m>='06-25'&&m<='07-10'){s=CY+'-06-25';n='มิ.ย.'}else if(m>='12-25'){s=CY+'-12-25';n='ธ.ค.'}else if(m<='01-10'){s=(CY-1)+'-12-25';n='ธ.ค.'}return s&&!(data.alloc&&data.alloc.d>=s)?n:''}
-function setAl(k,v){const g=Object.assign({},allocG().g);g[k]=parseFloat(v)||0;data.alloc={d:today(),g};save();if($('alsum'))$('alsum').innerHTML=alSum()}
-function alSum(){const t=sum(Object.values(allocG().g)),p=totals().inv,d=t-p;return `<div class="row"><span>รวม 4 กลุ่ม</span><b class="nm">${fmt(t)}</b></div>${Math.abs(d)<=Math.max(500,p*.01)?'<div class="note pos">✓ ตรงกับยอดพอร์ตลงทุน</div>':`<div class="note yw">ต่างจากยอดพอร์ต ${fmt(p)} อยู่ ${sg(d)}</div>`}`}
-function allocForm(){const a=allocG(),due=allocDue();return `<details class="card slim" ${S.ro.al===undefined?(due?'open':''):S.ro.al?'open':''} ontoggle="S.ro.al=this.open"><summary><b>สัดส่วนพอร์ต</b> <span class="mut">${due?`<span class="yw">ถึงรอบ ${due} แล้ว</span>`:a.d?'ล่าสุด '+a.d:'ยังไม่เคยใส่'}</span></summary><div class="note">ใส่มูลค่าตลาดเป็นบาท ปีละ 2 ครั้ง สิ้น มิ.ย. และ ธ.ค.</div>${AG.map(r=>`<div class="qr"><span>${r[1]}</span><input type="number" inputmode="decimal" step="any" aria-label="${r[1]}" value="${esc(a.g[r[0]]||0)}" onfocus="this.select()" onchange="setAl('${r[0]}',this.value)"></div>`).join('')}<div id="alsum">${alSum()}</div></details>`}
+function allocG(){const un=sum(inG(''),o=>o.x.val);if(data.alloc&&data.alloc.g&&un>0)return data.alloc;return{d:'',g:Object.fromEntries(AG.map(a=>[a[0],sum(inG(a[0]),o=>o.x.val)]))}}
 function allocTbl(){const a=allocG(),tot=sum(Object.values(a.g)),ok=Math.round(sum(Object.keys(data.tgt),k=>data.tgt[k]))===100;
  return `<table class="tbl"><thead><tr><th>กลุ่ม</th><th class="nm">จริง</th><th class="nm">เป้า</th><th class="nm">${ok?'ห่างจากเป้า':''}</th></tr></thead><tbody>${AG.map(r=>{const v=+a.g[r[0]]||0,g=+data.tgt[r[2]]||0;return `<tr><td>${r[1]}</td><td class="nm">${tot?Math.round(v/tot*100):0}%</td><td class="nm">${g}%</td><td class="nm">${ok?sg(v-tot*g/100):''}</td></tr>`}).join('')}</tbody></table><div class="note">${ok?'+ คือเกินเป้า, − คือยังขาด · ':'<span class="yw">เป้ารวมไม่ครบ 100% แก้ได้ที่แท็บตั้งค่า</span> · '}${a.d?'ข้อมูล '+a.d+' · ':''}คิดเฉพาะในพอร์ต ไม่รวมเงินสดในมือ</div>`}
 function yearList(){let a=+C().baseYear,b=a+(+C().years)-1;data.ledger.forEach(e=>{const y=+String(e.d).slice(0,4);if(y&&y<a)a=y});const r=[];for(let y=a;y<=Math.max(b,CY);y++)r.push(y);return r}
@@ -432,7 +428,7 @@ function qv(arr,i,v){data[arr][i].val=parseFloat(v)||0;save();qTot()}
 function qSum(){const T=totals(),nw=T.cash+T.inv+T.recv-T.debt,pv=data.snaps.filter(s=>s.d<today()).slice(-1)[0],sd=data.snaps.some(s=>s.d===today()&&Math.abs(s.nw-nw)<1&&Math.abs(s.inv-T.inv)<1&&Math.abs(s.cash-T.cash)<1),D=(a,b,low)=>{const d=a-b;return Math.abs(d)<1?'<span class="mut">เท่าเดิม</span>':`<span class="${(low?-d:d)>0?'pos':'neg'}">${sg(d)}</span>`};
  return `<div class="kl">ความมั่งคั่งสุทธิ</div><div class="big ${nw<0?'neg':''}">${fmt(nw)}</div><table class="tbl sm3" style="margin-top:.5rem"><thead><tr><th></th><th class="nm">ตอนนี้</th><th class="nm">${pv?'เทียบ '+(+pv.d.slice(8))+' '+MN[+pv.d.slice(5,7)-1]:''}</th></tr></thead><tbody>${[['พอร์ตลงทุน',T.inv,'inv'],['เงินสด',T.cash,'cash'],['เงินที่ให้ยืม',T.recv,'recv'],['หนี้สิน',T.debt,'debt']].map(r=>`<tr><td>${r[0]}</td><td class="nm">${fmt(r[1])}</td><td class="nm">${pv?D(r[1],+pv[r[2]]||0,r[2]==='debt'):''}</td></tr>`).join('')}<tr class="tot"><td>สุทธิ</td><td class="nm">${fmt(nw)}</td><td class="nm">${pv?D(nw,pv.nw):''}</td></tr></tbody></table>
  <button class="btn ${sd?'':'bp'}" style="width:100%;margin-top:.7rem" onclick="takeSnap()">${sd?'✓ บันทึกยอดวันนี้แล้ว':'บันทึกยอดวันนี้'}</button>`}
-function qTot(){const T=totals();[['accts',T.cash],['inv',T.inv],['debt',T.debt],['recv',T.recv]].forEach(x=>{const e=$('qt-'+x[0]);if(e)e.textContent=fmt(x[1])});if($('qsum'))$('qsum').innerHTML=qSum();if($('alsum'))$('alsum').innerHTML=alSum()}
+function qTot(){const T=totals();[['accts',T.cash],['inv',T.inv],['debt',T.debt],['recv',T.recv]].forEach(x=>{const e=$('qt-'+x[0]);if(e)e.textContent=fmt(x[1])});if($('qsum'))$('qsum').innerHTML=qSum();gTot()}
 function qAdd(arr,o){data[arr].push(o);S.qe=arr+(data[arr].length-1);save();render()}
 function recvEdit(x,i){const st=recvStatus(x);return `<div class="fr">${F('โน้ต',tinp('recv',i,'note'))}</div>${st?`<div class="note ${st.cls}">${esc(st.text)} · รับคืนแล้ว ${fmt(recvPaid(x))}</div>`:''}
  <div class="fr">${F('วิธีคืน',sel([['none','ไม่ระบุ'],['lump','คืนทีเดียว'],['inst','แบ่งเป็นงวด']],x.plan,`setv('recv',${i},'plan',this.value,0)`))}${x.plan==='none'?'':F('ยอดที่ต้องคืน',ninp('recv',i,'base'))}</div>
@@ -442,7 +438,7 @@ function recvEdit(x,i){const st=recvStatus(x);return `<div class="fr">${F('โ�
 function rQtr(){const T=totals(),last=data.snaps[data.snaps.length-1];
  const sec=(arr,title,tot,neu,ed,sub)=>`<details class="card slim" ${S.ro['q'+arr]?'open':''} ontoggle="S.ro['q${arr}']=this.open"><summary><span class="hs"><b>${title} <span class="mut">${data[arr].length} รายการ</span></b><b class="nm" id="qt-${arr}">${fmt(tot)}</b></span></summary>${data[arr].map((x,i)=>{const k=arr+i,on=S.qe===k,s=sub(x);return `<div class="li ${on?'on':''}"><div class="qr"><button class="qn" onclick="S.qe='${on?'':k}';render()">${esc(x.n||'(ยังไม่มีชื่อ)')} <em>${on?'▴':'›'}</em>${s?`<small>${s}</small>`:''}</button><input type="number" inputmode="decimal" step="any" aria-label="${esc(x.n)}" value="${esc(x.val)}" onfocus="this.select()" onchange="qv('${arr}',${i},this.value)"></div>${on?`<div class="ed"><div class="fr">${F('ชื่อ',tinp(arr,i,'n'))}${ed(x,i)}</div>${arr==='recv'?recvEdit(x,i):''}<div class="fr" style="margin-top:.7rem"><button class="btn sm bp" onclick="S.qe='';render()">เสร็จ</button><button class="btn sm bd" onclick="S.qe='';delRow('${arr}',${i})">ลบ</button></div></div>`:''}</div>`}).join('')}<button class="add" onclick="qAdd('${arr}',${neu})">+ เพิ่ม</button></details>`;
  let h=`<div class="card" id="qsum">${qSum()}</div><div class="note" style="margin:0 0 .7rem">แตะหัวข้อเพื่อเปิดแก้ยอด แล้วกลับขึ้นมากดบันทึก</div>`;
- h+=sec('inv','พอร์ตลงทุน',T.inv,"{n:'',type:'',val:0}",()=>'',x=>x.type||'')+allocForm();
+ h+=invSec();
  h+=sec('accts','บัญชีเงินสด',T.cash,"{n:'',role:'',val:0,tgt:0,ret:0}",(x,i)=>F('เป้าหมาย',ninp('accts',i,'tgt'))+`<label class="cb"><input type="checkbox" ${chk(x.ret)} onchange="setv('accts',${i},'ret',this.checked?1:0,1)">นับเป็นเงินเกษียณ</label>`,x=>x.tgt?`เป้า ${fmt(x.tgt)} · ${Math.round(x.val/x.tgt*100)}%`:'');
  h+=sec('debt','หนี้สิน',T.debt,"{n:'',val:0,pay:0}",(x,i)=>F('ผ่อน/เดือน',ninp('debt',i,'pay')),x=>x.pay?`ผ่อน ${fmt(x.pay)}/เดือน`:'');
  h+=sec('recv','เงินที่ให้ยืม',T.recv,"{id:Date.now(),n:'',val:0,note:'',plan:'none',base:0}",()=>'',x=>{const s=recvStatus(x);return s?esc(s.text):''});
@@ -450,6 +446,16 @@ function rQtr(){const T=totals(),last=data.snaps[data.snaps.length-1];
   h+=`<details class="card slim" ${S.ro.rc?'open':''} ontoggle="S.ro.rc=this.open"><summary>เทียบเงินสดกับครั้งก่อน (${last.d})</summary><div class="row"><span>เปลี่ยนจริง</span><span class="nm">${sg(dc)}</span></div><div class="row"><span>ควรเปลี่ยนตามที่จด</span><span class="nm">${sg(f.net)}</span></div><div class="row"><b>ส่วนต่าง</b><b class="nm ${df<0?'neg':'pos'}">${sg(df)}</b></div>${todoLeft().length?`<div class="note yw">ยังไม่ติ๊ก ${todoLeft().length} รายการ จึงยังไม่นับรวม</div>`:''}<div class="note">${Math.abs(df)<1000?'ใกล้เคียงกัน ถือว่าจดครบ':df<0?'เงินหายมากกว่าที่คาด อาจมีรายจ่ายที่ยังไม่ได้จด':'เงินมากกว่าที่คาด อาจมีรายรับที่ยังไม่ได้จด หรือรายจ่ายที่ไม่ได้จ่ายจริง'}</div></details><div class="note">บันทึกล่าสุด ${last.d} · <a href="#" onclick="delSnap();return false">ลบครั้งล่าสุด</a></div>`}
  $('p-qtr').innerHTML=h}
 
+/* ---------- พอร์ตแยกกลุ่ม กรอกรายตัว ---------- */
+const GT=()=>AG.map(a=>[a[0],a[1]]);
+const inG=k=>data.inv.map((x,i)=>({x,i})).filter(o=>k===''?!AG.some(a=>a[0]===o.x.type):o.x.type===k);
+function gHead(k){const t=sum(inG(k),o=>o.x.val),p=totals().inv,a=AG.find(r=>r[0]===k),g=a?+data.tgt[a[2]]||0:0;return `<span class="hs"><span class="gn"><b>${a?a[1]:'ยังไม่จัดกลุ่ม'}</b><small>${inG(k).length} ตัว${a?` · ${p?Math.round(t/p*100):0}% <span class="mut">เป้า ${g}%</span>`:''}</small></span><b class="nm">${fmt(t)}</b></span>`}
+function appSum(){const m={};data.inv.forEach(x=>{const a=(x.app||'').trim();if(a)m[a]=(m[a]||0)+(+x.val||0)});const k=Object.keys(m);return k.length?'ยอดต่อแอป ไว้เทียบกับในแอปจริง: '+k.map(a=>`${esc(a)} <b class="nm">${fmt(m[a])}</b>`).join(' · '):''}
+function gTot(){AG.map(a=>a[0]).concat(['']).forEach((k,j)=>{const e=$('gh-'+j);if(e)e.innerHTML=gHead(k)});const a=$('appsum');if(a)a.innerHTML=appSum()}
+function invSec(){const row=({x,i})=>{const k='inv'+i,on=S.qe===k;return `<div class="li ${on?'on':''}"><div class="qr"><button class="qn" onclick="S.qe='${on?'':k}';render()">${esc(x.n||'(ยังไม่มีชื่อ)')} <em>${on?'▴':'›'}</em>${x.app?`<small>${esc(x.app)}</small>`:''}</button><input type="number" inputmode="decimal" step="any" aria-label="มูลค่า ${esc(x.n)}" value="${esc(x.val)}" onfocus="this.select()" onchange="qv('inv',${i},this.value)"></div>${on?`<div class="ed"><div class="fr">${F('ชื่อ',tinp('inv',i,'n'))}${F('กลุ่ม',sel((AG.some(a=>a[0]===x.type)?[]:[['','เลือกกลุ่ม']]).concat(GT()),x.type||'',`setG(${i},this.value)`))}</div><div class="fr" style="margin-top:6px">${F('อยู่ในแอป (ไม่ใส่ก็ได้)',`<input value="${esc(x.app||'')}" placeholder="เช่น ชื่อแอปหรือโบรกเกอร์" onchange="setv('inv',${i},'app',this.value.trim(),0)">`)}</div><div class="fr" style="margin-top:.7rem"><button class="btn sm bp" onclick="S.qe='';render()">เสร็จ</button><button class="btn sm bd" onclick="S.qe='';delRow('inv',${i})">ลบ</button></div></div>`:''}</div>`};
+ const ks=AG.map(a=>a[0]).concat(inG('').length?['']:[]);
+ return `<details class="card slim" ${S.ro.qinv?'open':''} ontoggle="if(event.target===this)S.ro.qinv=this.open"><summary><span class="hs"><b>พอร์ตลงทุน <span class="mut">${data.inv.length} รายการ</span></b><b class="nm" id="qt-inv">${fmt(totals().inv)}</b></span></summary>${inG('').length?'<div class="note yw">มีรายการที่ยังไม่จัดกลุ่ม แตะชื่อแล้วเลือกกลุ่มครั้งเดียว</div>':''}${ks.map((k,j)=>{j=k===''?AG.length:j;return `<details class="gp" ${S.ro['g'+j]?'open':''} ontoggle="S.ro['g${j}']=this.open"><summary id="gh-${j}">${gHead(k)}</summary>${inG(k).map(row).join('')||'<div class="note">ยังไม่มีรายการ</div>'}${k===''?'':`<button class="add" onclick="S.ro['g${j}']=true;qAdd('inv',{n:'',type:'${k}',app:'',val:0})">+ เพิ่มใน ${AG[j][1]}</button>`}</details>`}).join('')}<div class="note" id="appsum">${appSum()}</div></details>`}
+function setG(i,v){data.inv[i].type=v;const j=AG.findIndex(a=>a[0]===v);if(j>=0)S.ro['g'+j]=true;save();render()}
 /* ---------- RETIREMENT ---------- */
 function needExtra(age,dr){const ok=x=>{const r=retCalc({extra:x,dr}).rows.find(q=>q.age===age);return r&&r.P>=r.fire};if(ok(0))return 0;let a=0,b=1000;while(!ok(b)&&b<5e6)b*=2;if(!ok(b))return null;for(let k=0;k<30;k++){const m=(a+b)/2;ok(m)?b=m:a=m}return Math.ceil(b/100)*100}
 function step(k,d,lo,hi){S[k]=Math.min(hi,Math.max(lo,(+S[k]||0)+d));render()}
